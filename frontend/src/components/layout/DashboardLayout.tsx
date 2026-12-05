@@ -1,10 +1,14 @@
+
 import { Suspense, useEffect, useState } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
+
 import { RECENT_ALERTS } from '../../data/demoData';
 import type { MachineAlert } from '../../types/factory';
+import { useAuth } from '../../context/AuthContext';
+
 import { DemoNoticeBanner } from '../ui/DemoBadge';
 import { Header } from './Header';
-import { NAV_ITEMS } from './navigation';
+import { getNavigationForRole } from './navigation';
 import { Sidebar } from './Sidebar';
 
 export interface DashboardOutletContext {
@@ -15,29 +19,54 @@ export interface DashboardOutletContext {
 }
 
 export function DashboardLayout() {
+  const { user } = useAuth();
+
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [alerts, setAlerts] = useState<MachineAlert[]>(RECENT_ALERTS);
+
   const { pathname } = useLocation();
 
-  const currentNav =
-    NAV_ITEMS.find((item) =>
-      item.to === '/' ? pathname === '/' : pathname.startsWith(item.to),
-    ) ?? NAV_ITEMS[0];
+  const navigationItems = getNavigationForRole(user?.role);
 
-  const isSearchEnabled = pathname === '/' || pathname === '/machines';
+  const currentNav =
+    navigationItems.find((item) =>
+      item.to === '/'
+        ? pathname === '/'
+        : pathname.startsWith(item.to),
+    ) ?? navigationItems[0];
+
+  const isSearchEnabled =
+    pathname === '/' || pathname === '/machines';
 
   function handleAcknowledgeAlert(alertId: string) {
     setAlerts((prev) =>
       prev.map((alert) =>
-        alert.id === alertId ? { ...alert, acknowledged: true } : alert,
+        alert.id === alertId
+          ? { ...alert, acknowledged: true }
+          : alert,
       ),
     );
   }
 
   useEffect(() => {
-    document.title = `${currentNav.label} | FactoryOS`;
-  }, [currentNav.label]);
+    if (currentNav) {
+      document.title = `${currentNav.label} | FactoryOS`;
+    }
+  }, [currentNav]);
+
+  // Prevent access to pages not permitted for this role.
+  const allowedRoute = navigationItems.some(
+    (item) =>
+      item.to === '/'
+        ? pathname === '/'
+        : pathname === item.to ||
+        pathname.startsWith(`${item.to}/`),
+  );
+
+  if (!allowedRoute) {
+    return <Navigate to="/" replace />;
+  }
 
   return (
     <div className="flex min-h-screen bg-[#F7F9FC] text-[#172033]">
@@ -48,22 +77,28 @@ export function DashboardLayout() {
         Skip to main content
       </a>
 
-      <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      <Sidebar
+        isOpen={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+      />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <Header
-          pageTitle={currentNav.label}
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          isSearchEnabled={isSearchEnabled}
-          alerts={alerts}
-          onAcknowledgeAlert={handleAcknowledgeAlert}
-          onMenuOpen={() => setSidebarOpen(true)}
-        />
+        {currentNav && (
+          <Header
+            pageTitle={currentNav.label}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            isSearchEnabled={isSearchEnabled}
+            alerts={alerts}
+            onAcknowledgeAlert={handleAcknowledgeAlert}
+            onMenuOpen={() => setSidebarOpen(true)}
+          />
+        )}
 
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-[1440px]">
             <DemoNoticeBanner />
+
             <Suspense
               fallback={
                 <div

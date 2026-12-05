@@ -32,3 +32,10 @@ data/processed/
 *.log
 .idea/
 .vscode/
+# Local database files
+*.db
+*.sqlite
+*.sqlite3
+
+# Generated ML reports
+backend/models/**/*.csv

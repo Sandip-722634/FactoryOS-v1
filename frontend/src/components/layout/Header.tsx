@@ -1,3 +1,4 @@
+
 import { useEffect, useId, useRef, useState } from 'react';
 import {
   Bell,
@@ -9,9 +10,11 @@ import {
   Settings,
   User,
 } from 'lucide-react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+
 import type { MachineAlert } from '../../types/factory';
 import { DemoBadge } from '../ui/DemoBadge';
+import { useAuth } from '../../context/AuthContext';
 
 interface HeaderProps {
   pageTitle: string;
@@ -39,18 +42,32 @@ export function Header({
 }: HeaderProps) {
   const [activePopover, setActivePopover] = useState<ActivePopover>(null);
   const [profileNotice, setProfileNotice] = useState<string | null>(null);
+
   const notificationWrapRef = useRef<HTMLDivElement>(null);
   const profileWrapRef = useRef<HTMLDivElement>(null);
+
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+
+  const { user, logout } = useAuth();
 
   const notificationsOpen =
-    activePopover?.kind === 'notifications' && activePopover.path === pathname;
+    activePopover?.kind === 'notifications' &&
+    activePopover.path === pathname;
+
   const profileOpen =
-    activePopover?.kind === 'profile' && activePopover.path === pathname;
+    activePopover?.kind === 'profile' &&
+    activePopover.path === pathname;
 
   const desktopSearchId = useId();
   const mobileSearchId = useId();
+
   const unreadCount = alerts.filter((a) => !a.acknowledged).length;
+
+  const username = user?.username ?? 'User';
+  const userRole = user?.role ?? 'Unknown Role';
+  const userEmail = user?.email ?? 'No email available';
+  const userInitials = username.slice(0, 2).toUpperCase();
 
   useEffect(() => {
     if (!notificationsOpen && !profileOpen) return;
@@ -63,8 +80,13 @@ export function Header({
 
     function handlePointerDown(e: MouseEvent) {
       const target = e.target as Node;
-      const inNotif = notificationWrapRef.current?.contains(target) ?? false;
-      const inProfile = profileWrapRef.current?.contains(target) ?? false;
+
+      const inNotif =
+        notificationWrapRef.current?.contains(target) ?? false;
+
+      const inProfile =
+        profileWrapRef.current?.contains(target) ?? false;
+
       if (!inNotif && !inProfile) {
         setActivePopover(null);
       }
@@ -72,6 +94,7 @@ export function Header({
 
     document.addEventListener('keydown', handleKeyDown);
     document.addEventListener('mousedown', handlePointerDown);
+
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
       document.removeEventListener('mousedown', handlePointerDown);
@@ -80,9 +103,18 @@ export function Header({
 
   function togglePopover(kind: 'notifications' | 'profile') {
     setProfileNotice(null);
+
     setActivePopover((prev) =>
-      prev?.kind === kind && prev.path === pathname ? null : { kind, path: pathname },
+      prev?.kind === kind && prev.path === pathname
+        ? null
+        : { kind, path: pathname },
     );
+  }
+
+  function handleLogout() {
+    setActivePopover(null);
+    logout();
+    navigate('/login', { replace: true });
   }
 
   return (
@@ -106,6 +138,7 @@ export function Header({
             >
               {pageTitle}
             </h1>
+
             <span className="hidden sm:inline-flex">
               <DemoBadge />
             </span>
@@ -113,16 +146,18 @@ export function Header({
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3">
-          {/* Desktop Search Bar (Machine-searchable routes only) */}
+          {/* Desktop Machine Search */}
           {isSearchEnabled && (
             <div className="relative hidden md:block">
               <label htmlFor={desktopSearchId} className="sr-only">
                 Search machines by ID, name, or production line
               </label>
+
               <Search
                 className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
                 aria-hidden="true"
               />
+
               <input
                 id={desktopSearchId}
                 type="search"
@@ -134,7 +169,7 @@ export function Header({
             </div>
           )}
 
-          {/* Notification Icon & Local Alert Acknowledgment Popover */}
+          {/* Notifications */}
           <div ref={notificationWrapRef} className="relative">
             <button
               type="button"
@@ -144,6 +179,7 @@ export function Header({
               className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 hover:text-[#172033]"
             >
               <Bell className="h-4.5 w-4.5" aria-hidden="true" />
+
               {unreadCount > 0 && (
                 <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">
                   {unreadCount}
@@ -161,10 +197,12 @@ export function Header({
                   <span className="text-xs font-semibold text-[#172033]">
                     Demo Alert Feed
                   </span>
+
                   <span className="text-[11px] font-medium text-[#2563EB]">
                     {unreadCount} unacknowledged
                   </span>
                 </div>
+
                 <ul className="max-h-72 space-y-2 overflow-y-auto">
                   {alerts.map((alert) => (
                     <li
@@ -175,15 +213,21 @@ export function Header({
                         <span>
                           {alert.machineId} · {alert.severity}
                         </span>
+
                         <span className="text-[10px] font-medium text-slate-500">
                           {alert.timestamp}
                         </span>
                       </div>
-                      <p className="mt-0.5 text-slate-600">{alert.title}</p>
+
+                      <p className="mt-0.5 text-slate-600">
+                        {alert.title}
+                      </p>
+
                       <div className="mt-2 flex items-center justify-between gap-2">
                         <span className="text-[11px] text-slate-500">
                           {alert.metric}
                         </span>
+
                         {alert.acknowledged ? (
                           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700">
                             <Check className="h-3 w-3" aria-hidden="true" />
@@ -202,6 +246,7 @@ export function Header({
                     </li>
                   ))}
                 </ul>
+
                 <p className="mt-2 border-t border-slate-100 pt-2 text-[11px] text-slate-500">
                   Local UI preview only — acknowledgments are not saved to a
                   backend.
@@ -210,7 +255,7 @@ export function Header({
             )}
           </div>
 
-          {/* Interactive User Profile Dropdown (UI Demo Only) */}
+          {/* Authenticated User Profile */}
           <div ref={profileWrapRef} className="relative">
             <button
               type="button"
@@ -221,14 +266,19 @@ export function Header({
               className="flex items-center gap-2.5 rounded-lg border border-slate-200 bg-white py-1 pr-2.5 pl-1.5 transition-colors hover:bg-slate-50"
             >
               <div className="flex h-7 w-7 items-center justify-center rounded-md bg-[#172033] text-xs font-semibold text-white">
-                AM
+                {userInitials}
               </div>
+
               <div className="hidden text-left leading-tight sm:block">
-                <p className="text-xs font-semibold text-[#172033]">
-                  Alex Mercer
+                <p className="max-w-32 truncate text-xs font-semibold text-[#172033]">
+                  {username}
                 </p>
-                <p className="text-[11px] text-slate-500">Plant Operations</p>
+
+                <p className="text-[11px] text-slate-500">
+                  {userRole}
+                </p>
               </div>
+
               <ChevronDown
                 className="hidden h-3.5 w-3.5 text-slate-400 sm:block"
                 aria-hidden="true"
@@ -239,15 +289,20 @@ export function Header({
               <div
                 role="region"
                 aria-label="Profile options"
-                className="absolute right-0 mt-2 w-60 rounded-xl border border-slate-200 bg-white p-2 shadow-lg"
+                className="absolute right-0 mt-2 w-64 rounded-xl border border-slate-200 bg-white p-2 shadow-lg"
               >
-                <div className="border-b border-slate-100 px-2.5 py-2">
-                  <p className="text-xs font-semibold text-[#172033]">
-                    Alex Mercer
+                <div className="border-b border-slate-100 px-2.5 py-3">
+                  <p className="text-sm font-semibold text-[#172033]">
+                    {username}
                   </p>
-                  <p className="text-[11px] text-slate-500">
-                    Demo Plant Operator · UI Only
+
+                  <p className="mt-1 break-all text-[11px] text-slate-500">
+                    {userEmail}
                   </p>
+
+                  <span className="mt-2 inline-flex rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700">
+                    {userRole}
+                  </span>
                 </div>
 
                 <div className="mt-1 space-y-0.5">
@@ -255,12 +310,15 @@ export function Header({
                     type="button"
                     onClick={() =>
                       setProfileNotice(
-                        'Demo account view only — no backend auth profile.',
+                        `Signed in as ${username} (${userRole})`,
                       )
                     }
                     className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-[#172033]"
                   >
-                    <User className="h-4 w-4 text-slate-400" aria-hidden="true" />
+                    <User
+                      className="h-4 w-4 text-slate-400"
+                      aria-hidden="true"
+                    />
                     <span>Account</span>
                   </button>
 
@@ -278,14 +336,13 @@ export function Header({
 
                   <button
                     type="button"
-                    onClick={() =>
-                      setProfileNotice(
-                        'Sign Out is a UI demonstration — no active session.',
-                      )
-                    }
+                    onClick={handleLogout}
                     className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-rose-600 hover:bg-rose-50"
                   >
-                    <LogOut className="h-4 w-4" aria-hidden="true" />
+                    <LogOut
+                      className="h-4 w-4"
+                      aria-hidden="true"
+                    />
                     <span>Sign Out</span>
                   </button>
                 </div>
@@ -304,17 +361,19 @@ export function Header({
         </div>
       </div>
 
-      {/* Mobile & Small-Tablet Machine Search Bar */}
+      {/* Mobile Machine Search */}
       {isSearchEnabled && (
         <div className="border-t border-slate-100 px-4 py-2.5 md:hidden">
           <div className="relative">
             <label htmlFor={mobileSearchId} className="sr-only">
               Search machines by ID, name, or production line
             </label>
+
             <Search
               className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
               aria-hidden="true"
             />
+
             <input
               id={mobileSearchId}
               type="search"
